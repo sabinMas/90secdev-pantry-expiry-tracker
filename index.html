@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pantry Expiry Tracker</title>
+<style>
+  :root {
+    --bg: #14171c;
+    --card: #1c2128;
+    --card2: #232a33;
+    --border: #2d353f;
+    --text: #e6e9ee;
+    --muted: #8b95a3;
+    --accent: #4ea1ff;
+    --accent-dark: #2f6fb8;
+    --ok: #35c483;
+    --warn: #ff9f40;
+    --danger: #ff5c5c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 60px; }
+
+  header h1 { font-size: 1.5rem; margin: 4px 0 2px; }
+  header p { color: var(--muted); margin: 0 0 18px; font-size: 0.85rem; }
+
+  .add-form {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, textarea {
+    width: 100%;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 1rem;
+    padding: 11px 12px;
+    font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  button {
+    background: var(--accent);
+    color: #04121f;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:active { background: var(--accent-dark); }
+
+  section h2 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin: 22px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .count {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1px 9px;
+    font-size: 0.72rem;
+    color: var(--text);
+  }
+
+  .use-soon {
+    background: linear-gradient(135deg, rgba(255,159,64,0.14), rgba(255,92,92,0.1));
+    border: 1px solid rgba(255,159,64,0.35);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .use-soon ul { margin: 6px 0 0; padding-left: 18px; }
+  .use-soon li { margin: 2px 0; }
+  .use-soon .empty { color: var(--muted); font-size: 0.9rem; }
+
+  .item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 14px;
+    margin-bottom: 10px;
+  }
+  .item.warn { border-left-color: var(--warn); }
+  .item.danger { border-left-color: var(--danger); }
+
+  .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .item-name { font-weight: 600; font-size: 1.05rem; word-break: break-word; }
+  .item-meta { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+  .badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+    background: var(--card2);
+    color: var(--muted);
+  }
+  .badge.ok { color: var(--ok); }
+  .badge.warn { color: var(--warn); }
+  .badge.danger { color: #fff; background: var(--danger); }
+
+  .item-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn-sm {
+    flex: 1;
+    background: var(--card2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 8px;
+  }
+  .btn-sm.del { color: var(--danger); }
+  .btn-sm:active { background: var(--border); }
+
+  .notes {
+    margin-top: 10px;
+    display: none;
+  }
+  .notes.open { display: block; }
+  .notes textarea { min-height: 64px; resize: vertical; font-size: 0.9rem; }
+
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 30px 10px;
+    font-size: 0.92rem;
+  }
+
+  .filters { display: flex; gap: 8px; margin: 0 0 12px; }
+  .filter {
+    flex: 1;
+    background: var(--card2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .filter.active { color: #04121f; background: var(--accent); border-color: var(--accent); }
+  .filter .fcount {
+    background: rgba(0,0,0,0.22);
+    border-radius: 20px;
+    padding: 1px 7px;
+    font-size: 0.74rem;
+  }
+  .filter:not(.active) .fcount { background: var(--card); color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🥫 Pantry Expiry Tracker</h1>
+    <p>Everything saves right here in your browser.</p>
+  </header>
+
+  <form class="add-form" id="addForm">
+    <div>
+      <label for="name">Item name</label>
+      <input id="name" type="text" placeholder="e.g. Greek yogurt" required>
+    </div>
+    <div class="row">
+      <div>
+        <label for="date">Expiry date</label>
+        <input id="date" type="date" required>
+      </div>
+    </div>
+    <button type="submit">Add item</button>
+  </form>
+
+  <section>
+    <h2>⚠️ Use soon</h2>
+    <div class="use-soon" id="useSoon"></div>
+  </section>
+
+  <section>
+    <h2>All items <span class="count" id="count">0</span></h2>
+    <div class="filters" id="filters">
+      <button type="button" class="filter active" data-filter="all">All <span class="fcount" id="fcAll">0</span></button>
+      <button type="button" class="filter" data-filter="warn">Use soon <span class="fcount" id="fcWarn">0</span></button>
+      <button type="button" class="filter" data-filter="danger">Expired <span class="fcount" id="fcDanger">0</span></button>
+    </div>
+    <div id="list"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "pantry.items.v1";
+  var SOON_DAYS = 3; // items within this many days (and not expired) count as "use soon"
+
+  var items = load();
+  var filter = "all"; // all | warn | danger
+
+  var form = document.getElementById("addForm");
+  var nameEl = document.getElementById("name");
+  var dateEl = document.getElementById("date");
+  var listEl = document.getElementById("list");
+  var useSoonEl = document.getElementById("useSoon");
+  var countEl = document.getElementById("count");
+  var filtersEl = document.getElementById("filters");
+  var fcAll = document.getElementById("fcAll");
+  var fcWarn = document.getElementById("fcWarn");
+  var fcDanger = document.getElementById("fcDanger");
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch (e) {}
+  }
+
+  // Days from today until the given YYYY-MM-DD date (local midnight), negative if past.
+  function daysUntil(dateStr) {
+    var parts = dateStr.split("-");
+    var target = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target - today) / 86400000);
+  }
+
+  function status(dateStr) {
+    var d = daysUntil(dateStr);
+    if (d < 0) return "danger";
+    if (d <= SOON_DAYS) return "warn";
+    return "ok";
+  }
+
+  function label(dateStr) {
+    var d = daysUntil(dateStr);
+    if (d < 0) return "Expired " + Math.abs(d) + "d ago";
+    if (d === 0) return "Expires today";
+    if (d === 1) return "1 day left";
+    return d + " days left";
+  }
+
+  function fmtDate(dateStr) {
+    var parts = dateStr.split("-");
+    var dt = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+    return dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function render() {
+    // sort by soonest expiry
+    items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+
+    countEl.textContent = items.length;
+
+    // tally for the filter buttons
+    var warnCount = 0, dangerCount = 0;
+    items.forEach(function (item) {
+      var s = status(item.date);
+      if (s === "warn") warnCount++;
+      else if (s === "danger") dangerCount++;
+    });
+    fcAll.textContent = items.length;
+    fcWarn.textContent = warnCount;
+    fcDanger.textContent = dangerCount;
+
+    var shown = items.filter(function (item) {
+      if (filter === "all") return true;
+      return status(item.date) === filter;
+    });
+
+    listEl.innerHTML = "";
+
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">No items yet. Add something from your pantry above.</div>';
+    } else if (shown.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">' +
+        (filter === "warn" ? "Nothing to use soon right now. 🎉" : "No expired items. 🎉") +
+        '</div>';
+    }
+
+    shown.forEach(function (item) {
+      var st = status(item.date);
+      var card = document.createElement("div");
+      card.className = "item " + st;
+
+      var badgeClass = st;
+      var hasNotes = item.notes && item.notes.trim().length > 0;
+
+      card.innerHTML =
+        '<div class="item-top">' +
+          '<div>' +
+            '<div class="item-name">' + esc(item.name) + '</div>' +
+            '<div class="item-meta">' + fmtDate(item.date) + '</div>' +
+          '</div>' +
+          '<span class="badge ' + badgeClass + '">' + label(item.date) + '</span>' +
+        '</div>' +
+        '<div class="item-actions">' +
+          '<button type="button" class="btn-sm toggle">' + (hasNotes ? "📝 Notes" : "+ Cooking notes") + '</button>' +
+          '<button type="button" class="btn-sm del">Delete</button>' +
+        '</div>' +
+        '<div class="notes' + (hasNotes ? " open" : "") + '">' +
+          '<textarea placeholder="Cooking notes / ideas for this item…">' + esc(item.notes || "") + '</textarea>' +
+        '</div>';
+
+      var notes = card.querySelector(".notes");
+      var textarea = card.querySelector("textarea");
+
+      card.querySelector(".toggle").addEventListener("click", function () {
+        notes.classList.toggle("open");
+        if (notes.classList.contains("open")) textarea.focus();
+      });
+
+      textarea.addEventListener("input", function () {
+        item.notes = textarea.value;
+        save();
+      });
+
+      card.querySelector(".del").addEventListener("click", function () {
+        items = items.filter(function (x) { return x.id !== item.id; });
+        save();
+        render();
+      });
+
+      listEl.appendChild(card);
+    });
+
+    renderUseSoon();
+  }
+
+  function renderUseSoon() {
+    var soon = items.filter(function (item) {
+      var s = status(item.date);
+      return s === "warn" || s === "danger";
+    });
+
+    if (soon.length === 0) {
+      useSoonEl.innerHTML = '<span class="empty">Nothing urgent — your pantry is in good shape. 🎉</span>';
+      return;
+    }
+
+    var html = "<ul>";
+    soon.forEach(function (item) {
+      html += "<li><strong>" + esc(item.name) + "</strong> — " + label(item.date) + "</li>";
+    });
+    html += "</ul>";
+    useSoonEl.innerHTML = html;
+  }
+
+  filtersEl.addEventListener("click", function (e) {
+    var btn = e.target.closest(".filter");
+    if (!btn) return;
+    filter = btn.getAttribute("data-filter");
+    var buttons = filtersEl.querySelectorAll(".filter");
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].classList.toggle("active", buttons[i] === btn);
+    }
+    render();
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = nameEl.value.trim();
+    var date = dateEl.value;
+    if (!name || !date) return;
+
+    items.push({
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+      name: name,
+      date: date,
+      notes: ""
+    });
+    save();
+    render();
+
+    form.reset();
+    nameEl.focus();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
